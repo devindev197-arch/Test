@@ -1,0 +1,196 @@
+version: "3.8"
+
+networks:
+  kafka-net:
+    name: kafka-net
+
+volumes:
+  controller-1-data:
+  controller-2-data:
+  controller-3-data:
+  broker-1-data:
+  broker-2-data:
+  broker-3-data:
+
+services:
+  controller-1:
+    image: bitnami/kafka:3.7
+    container_name: controller-1
+    hostname: controller-1
+    networks:
+      - kafka-net
+    ports: []
+    environment:
+      - KAFKA_KRAFT_CLUSTER_ID=${KAFKA_KRAFT_CLUSTER_ID}
+      - KAFKA_CFG_NODE_ID=1
+      - KAFKA_CFG_PROCESS_ROLES=controller
+      - KAFKA_CFG_LISTENERS=CONTROLLER://:9093
+      - KAFKA_CFG_ADVERTISED_LISTENERS=CONTROLLER://controller-1:9093
+      - KAFKA_CFG_LISTENER_SECURITY_PROTOCOL_MAP=CONTROLLER:PLAINTEXT
+      - KAFKA_CFG_CONTROLLER_LISTENER_NAMES=CONTROLLER
+      - KAFKA_CFG_CONTROLLER_QUORUM_VOTERS=1@controller-1:9093,2@controller-2:9093,3@controller-3:9093
+      - KAFKA_CFG_LOG_DIRS=/bitnami/kafka/data
+    volumes:
+      - controller-1-data:/bitnami/kafka
+
+  controller-2:
+    image: bitnami/kafka:3.7
+    container_name: controller-2
+    hostname: controller-2
+    networks:
+      - kafka-net
+    environment:
+      - KAFKA_KRAFT_CLUSTER_ID=${KAFKA_KRAFT_CLUSTER_ID}
+      - KAFKA_CFG_NODE_ID=2
+      - KAFKA_CFG_PROCESS_ROLES=controller
+      - KAFKA_CFG_LISTENERS=CONTROLLER://:9093
+      - KAFKA_CFG_ADVERTISED_LISTENERS=CONTROLLER://controller-2:9093
+      - KAFKA_CFG_LISTENER_SECURITY_PROTOCOL_MAP=CONTROLLER:PLAINTEXT
+      - KAFKA_CFG_CONTROLLER_LISTENER_NAMES=CONTROLLER
+      - KAFKA_CFG_CONTROLLER_QUORUM_VOTERS=1@controller-1:9093,2@controller-2:9093,3@controller-3:9093
+      - KAFKA_CFG_LOG_DIRS=/bitnami/kafka/data
+    volumes:
+      - controller-2-data:/bitnami/kafka
+
+  controller-3:
+    image: bitnami/kafka:3.7
+    container_name: controller-3
+    hostname: controller-3
+    networks:
+      - kafka-net
+    environment:
+      - KAFKA_KRAFT_CLUSTER_ID=${KAFKA_KRAFT_CLUSTER_ID}
+      - KAFKA_CFG_NODE_ID=3
+      - KAFKA_CFG_PROCESS_ROLES=controller
+      - KAFKA_CFG_LISTENERS=CONTROLLER://:9093
+      - KAFKA_CFG_ADVERTISED_LISTENERS=CONTROLLER://controller-3:9093
+      - KAFKA_CFG_LISTENER_SECURITY_PROTOCOL_MAP=CONTROLLER:PLAINTEXT
+      - KAFKA_CFG_CONTROLLER_LISTENER_NAMES=CONTROLLER
+      - KAFKA_CFG_CONTROLLER_QUORUM_VOTERS=1@controller-1:9093,2@controller-2:9093,3@controller-3:9093
+      - KAFKA_CFG_LOG_DIRS=/bitnami/kafka/data
+    volumes:
+      - controller-3-data:/bitnami/kafka
+
+  broker-1:
+    image: bitnami/kafka:3.7
+    container_name: broker-1
+    hostname: broker-1
+    depends_on:
+      - controller-1
+      - controller-2
+      - controller-3
+    networks:
+      - kafka-net
+    ports:
+      - "19092:19092"
+    environment:
+      - KAFKA_KRAFT_CLUSTER_ID=${KAFKA_KRAFT_CLUSTER_ID}
+      - KAFKA_CFG_NODE_ID=4
+      - KAFKA_CFG_PROCESS_ROLES=broker
+      - KAFKA_CFG_CONTROLLER_QUORUM_VOTERS=1@controller-1:9093,2@controller-2:9093,3@controller-3:9093
+      - KAFKA_CFG_CONTROLLER_LISTENER_NAMES=CONTROLLER
+      # Listeners: INTERNAL for inter-broker, EXTERNAL for host access
+      - KAFKA_CFG_LISTENER_SECURITY_PROTOCOL_MAP=INTERNAL:SASL_SSL,EXTERNAL:SASL_SSL
+      - KAFKA_CFG_LISTENERS=INTERNAL://:9092,EXTERNAL://:19092
+      - KAFKA_CFG_ADVERTISED_LISTENERS=INTERNAL://broker-1:9092,EXTERNAL://localhost:19092
+      - KAFKA_CFG_INTER_BROKER_LISTENER_NAME=INTERNAL
+      # Enable authorizer
+      - KAFKA_CFG_AUTHORIZER_CLASS_NAME=org.apache.kafka.metadata.authorizer.StandardAuthorizer
+      - KAFKA_CFG_ALLOW_EVERYONE_IF_NO_ACL_FOUND=false
+      # SASL SCRAM
+      - KAFKA_CFG_SASL_ENABLED_MECHANISMS=SCRAM-SHA-512
+      - KAFKA_CFG_SASL_MECHANISM_INTER_BROKER_PROTOCOL=SCRAM-SHA-512
+      - KAFKA_INTER_BROKER_USER=${KAFKA_INTER_BROKER_USER}
+      - KAFKA_INTER_BROKER_PASSWORD=${KAFKA_INTER_BROKER_PASSWORD}
+      - KAFKA_CLIENT_USERS=${KAFKA_CLIENT_USERS}
+      - KAFKA_CLIENT_PASSWORDS=${KAFKA_CLIENT_PASSWORDS}
+      - KAFKA_CFG_SUPER_USERS=User:${KAFKA_SUPER_USER};User:${KAFKA_INTER_BROKER_USER}
+      # TLS (PEM)
+      - KAFKA_CFG_SSL_KEYSTORE_TYPE=PEM
+      - KAFKA_CFG_SSL_KEYSTORE_CERTIFICATE_CHAIN=/certs/server.crt
+      - KAFKA_CFG_SSL_KEYSTORE_KEY=/certs/server.key
+      - KAFKA_CFG_SSL_TRUSTSTORE_TYPE=PEM
+      - KAFKA_CFG_SSL_TRUSTSTORE_CERTIFICATES=/certs/ca.crt
+    volumes:
+      - broker-1-data:/bitnami/kafka
+      - ./certs/broker-1:/certs:ro
+
+  broker-2:
+    image: bitnami/kafka:3.7
+    container_name: broker-2
+    hostname: broker-2
+    depends_on:
+      - controller-1
+      - controller-2
+      - controller-3
+    networks:
+      - kafka-net
+    ports:
+      - "19093:19093"
+    environment:
+      - KAFKA_KRAFT_CLUSTER_ID=${KAFKA_KRAFT_CLUSTER_ID}
+      - KAFKA_CFG_NODE_ID=5
+      - KAFKA_CFG_PROCESS_ROLES=broker
+      - KAFKA_CFG_CONTROLLER_QUORUM_VOTERS=1@controller-1:9093,2@controller-2:9093,3@controller-3:9093
+      - KAFKA_CFG_CONTROLLER_LISTENER_NAMES=CONTROLLER
+      - KAFKA_CFG_LISTENER_SECURITY_PROTOCOL_MAP=INTERNAL:SASL_SSL,EXTERNAL:SASL_SSL
+      - KAFKA_CFG_LISTENERS=INTERNAL://:9092,EXTERNAL://:19093
+      - KAFKA_CFG_ADVERTISED_LISTENERS=INTERNAL://broker-2:9092,EXTERNAL://localhost:19093
+      - KAFKA_CFG_INTER_BROKER_LISTENER_NAME=INTERNAL
+      - KAFKA_CFG_AUTHORIZER_CLASS_NAME=org.apache.kafka.metadata.authorizer.StandardAuthorizer
+      - KAFKA_CFG_ALLOW_EVERYONE_IF_NO_ACL_FOUND=false
+      - KAFKA_CFG_SASL_ENABLED_MECHANISMS=SCRAM-SHA-512
+      - KAFKA_CFG_SASL_MECHANISM_INTER_BROKER_PROTOCOL=SCRAM-SHA-512
+      - KAFKA_INTER_BROKER_USER=${KAFKA_INTER_BROKER_USER}
+      - KAFKA_INTER_BROKER_PASSWORD=${KAFKA_INTER_BROKER_PASSWORD}
+      - KAFKA_CLIENT_USERS=${KAFKA_CLIENT_USERS}
+      - KAFKA_CLIENT_PASSWORDS=${KAFKA_CLIENT_PASSWORDS}
+      - KAFKA_CFG_SUPER_USERS=User:${KAFKA_SUPER_USER};User:${KAFKA_INTER_BROKER_USER}
+      - KAFKA_CFG_SSL_KEYSTORE_TYPE=PEM
+      - KAFKA_CFG_SSL_KEYSTORE_CERTIFICATE_CHAIN=/certs/server.crt
+      - KAFKA_CFG_SSL_KEYSTORE_KEY=/certs/server.key
+      - KAFKA_CFG_SSL_TRUSTSTORE_TYPE=PEM
+      - KAFKA_CFG_SSL_TRUSTSTORE_CERTIFICATES=/certs/ca.crt
+    volumes:
+      - broker-2-data:/bitnami/kafka
+      - ./certs/broker-2:/certs:ro
+
+  broker-3:
+    image: bitnami/kafka:3.7
+    container_name: broker-3
+    hostname: broker-3
+    depends_on:
+      - controller-1
+      - controller-2
+      - controller-3
+    networks:
+      - kafka-net
+    ports:
+      - "19094:19094"
+    environment:
+      - KAFKA_KRAFT_CLUSTER_ID=${KAFKA_KRAFT_CLUSTER_ID}
+      - KAFKA_CFG_NODE_ID=6
+      - KAFKA_CFG_PROCESS_ROLES=broker
+      - KAFKA_CFG_CONTROLLER_QUORUM_VOTERS=1@controller-1:9093,2@controller-2:9093,3@controller-3:9093
+      - KAFKA_CFG_CONTROLLER_LISTENER_NAMES=CONTROLLER
+      - KAFKA_CFG_LISTENER_SECURITY_PROTOCOL_MAP=INTERNAL:SASL_SSL,EXTERNAL:SASL_SSL
+      - KAFKA_CFG_LISTENERS=INTERNAL://:9092,EXTERNAL://:19094
+      - KAFKA_CFG_ADVERTISED_LISTENERS=INTERNAL://broker-3:9092,EXTERNAL://localhost:19094
+      - KAFKA_CFG_INTER_BROKER_LISTENER_NAME=INTERNAL
+      - KAFKA_CFG_AUTHORIZER_CLASS_NAME=org.apache.kafka.metadata.authorizer.StandardAuthorizer
+      - KAFKA_CFG_ALLOW_EVERYONE_IF_NO_ACL_FOUND=false
+      - KAFKA_CFG_SASL_ENABLED_MECHANISMS=SCRAM-SHA-512
+      - KAFKA_CFG_SASL_MECHANISM_INTER_BROKER_PROTOCOL=SCRAM-SHA-512
+      - KAFKA_INTER_BROKER_USER=${KAFKA_INTER_BROKER_USER}
+      - KAFKA_INTER_BROKER_PASSWORD=${KAFKA_INTER_BROKER_PASSWORD}
+      - KAFKA_CLIENT_USERS=${KAFKA_CLIENT_USERS}
+      - KAFKA_CLIENT_PASSWORDS=${KAFKA_CLIENT_PASSWORDS}
+      - KAFKA_CFG_SUPER_USERS=User:${KAFKA_SUPER_USER};User:${KAFKA_INTER_BROKER_USER}
+      - KAFKA_CFG_SSL_KEYSTORE_TYPE=PEM
+      - KAFKA_CFG_SSL_KEYSTORE_CERTIFICATE_CHAIN=/certs/server.crt
+      - KAFKA_CFG_SSL_KEYSTORE_KEY=/certs/server.key
+      - KAFKA_CFG_SSL_TRUSTSTORE_TYPE=PEM
+      - KAFKA_CFG_SSL_TRUSTSTORE_CERTIFICATES=/certs/ca.crt
+    volumes:
+      - broker-3-data:/bitnami/kafka
+      - ./certs/broker-3:/certs:ro
